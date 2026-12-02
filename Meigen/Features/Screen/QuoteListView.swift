@@ -17,7 +17,8 @@ struct QuoteListView: View {
                         systemImage: "quote.opening",
                         description: Text("心に留めておきたい言葉を追加してみましょう。")
                     )
-                } else if displayMode == 0 {
+                    //                } else if displayMode == 0 {
+                } else {
                     List(model.quotes) { quote in
                         Button {
                             selectedQuote = quote
@@ -30,22 +31,10 @@ struct QuoteListView: View {
                         .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
                     }
                     .listStyle(.plain)
-                } else {
-                    QuoteSwipeView(quotes: model.quotes) { quote in
-                        selectedQuote = quote
-                    }
                 }
             }
             .navigationTitle("名言")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Picker("表示形式", selection: $displayMode) {
-                        Image(systemName: "list.bullet").tag(0)
-                        Image(systemName: "rectangle.stack").tag(1)
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 105)
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         editingQuote = nil

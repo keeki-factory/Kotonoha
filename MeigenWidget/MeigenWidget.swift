@@ -22,6 +22,7 @@ struct Provider: AppIntentTimelineProvider {
         MeigenEntry(
             date: Date(),
             text: "Sample",
+            cardType: .text,
             fileNamePath: nil
         )
     }
@@ -29,7 +30,8 @@ struct Provider: AppIntentTimelineProvider {
     func snapshot(for configuration: FavoriteBook, in context: Context) async -> MeigenEntry {
             return MeigenEntry(
                 date: Date(),
-                text: "Sampl",
+                text: "Sample",
+                cardType: .text,
                 fileNamePath: nil
             )
     }
@@ -48,10 +50,20 @@ struct Provider: AppIntentTimelineProvider {
             )
         case .single:
             // TODO: 固定表示を行う。
+            var cardType: CardType = .text
             if let meigen = configuration.meigen {
+                if let type = meigen.cardType {
+                    if type == "text" {
+                        cardType = .text
+                    } else {
+                        cardType = .image
+                    }
+                }
+                
                 let entry = MeigenEntry(
                     date: Date(),
                     text: meigen.text,
+                    cardType: cardType,
                     fileNamePath: meigen.path
                 )
                 return Timeline(
@@ -62,6 +74,7 @@ struct Provider: AppIntentTimelineProvider {
                 let entry = MeigenEntry(
                     date: Date(),
                     text: "名言が見つかりません",
+                    cardType: .text,
                     fileNamePath: nil
                 )
                 return Timeline(
@@ -82,16 +95,25 @@ struct Provider: AppIntentTimelineProvider {
                 ]
             )
             let models = try context.fetch(descriptor).randomElement()
+            
             if let model = models {
+                var cardType: CardType = .text
+                if let type = model.cardTypeRawValue {
+                    if type == "text" {cardType = .text} else {cardType = .image}
+                    print("type \(type)")
+                }
+                
                 return MeigenEntry (
                     date: .now,
                     text: model.text,
+                    cardType: cardType,
                     fileNamePath: model.imageFilename
                 )
             } else {
                 return MeigenEntry(
                     date: .now,
-                    text: "Sampl",
+                    text: "Sample",
+                    cardType: .text,
                     fileNamePath: nil
                 )
             }
@@ -101,6 +123,7 @@ struct Provider: AppIntentTimelineProvider {
             return MeigenEntry(
                 date: .now,
                 text: "名言を追加しよう",
+                cardType: .text,
                 fileNamePath: nil
             )
         }
@@ -115,6 +138,7 @@ struct Provider: AppIntentTimelineProvider {
 struct MeigenEntry: TimelineEntry {
     let date: Date // widgetを表示する日付を指定する必要がある。
     let text: String
+    let cardType: CardType
     let fileNamePath: String?
 }
 
@@ -126,13 +150,42 @@ struct MeigenWidgetEntryView : View {
     var body: some View {
         GeometryReader { geometry in
             Group {
-                if let image = imageStorageService.load(filename: entry.fileNamePath) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(
-                            width: geometry.size.width,
-                            height: geometry.size.height
+                if entry.cardType == .image {
+                    if let image = imageStorageService.load(filename: entry.fileNamePath) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(
+                                width: geometry.size.width,
+                                height: geometry.size.height
+                            )
+                            .overlay(alignment: .bottomLeading) {
+                                Text("\(entry.text)")
+                                    .font(.system(size: 15, weight: .semibold, design: .serif))
+                                    .padding()
+                                    .shadow(color: .black, radius: 10, x: 0, y: 0)
+                                    .lineLimit(2)
+                                    .minimumScaleFactor(0.5)
+                                    .frame(
+                                        width: geometry.size.width,
+                                        height: geometry.size.height*0.2
+                                    )
+                                    .background(
+                                        LinearGradient(
+                                            stops: [
+                                                .init(color: .clear, location: 0.0),
+                                                .init(color: .black.opacity(0.8), location: 0.2),
+                                                .init(color: .black.opacity(0.8), location: 1.0),
+                                            ],
+                                            startPoint: .top,
+                                            endPoint: .bottom
+                                        )
+                                    )
+                            }
+                    } else {
+                        LinearGradient(
+                            colors: [.indigo.opacity(0.85), .black.opacity(0.92)],
+                            startPoint: .topLeading, endPoint: .bottomTrailing
                         )
                         .overlay(alignment: .bottomLeading) {
                             Text("\(entry.text)")
@@ -141,33 +194,20 @@ struct MeigenWidgetEntryView : View {
                                 .shadow(color: .black, radius: 10, x: 0, y: 0)
                                 .lineLimit(2)
                                 .minimumScaleFactor(0.5)
-                                .frame(
-                                    width: geometry.size.width,
-                                    height: geometry.size.height*0.2
-                                )
-                                .background(
-                                    LinearGradient(
-                                        stops: [
-                                            .init(color: .clear, location: 0.0),
-                                            .init(color: .black.opacity(0.8), location: 0.2),
-                                            .init(color: .black.opacity(0.8), location: 1.0),
-                                        ],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
-                                )
                         }
+                    }
                 } else {
                     LinearGradient(
                         colors: [.indigo.opacity(0.85), .black.opacity(0.92)],
                         startPoint: .topLeading, endPoint: .bottomTrailing
                     )
-                    .overlay(alignment: .bottomLeading) {
+                    .overlay(alignment: .center) {
                         Text("\(entry.text)")
                             .font(.system(size: 15, weight: .semibold, design: .serif))
+                            .multilineTextAlignment(.center)
                             .padding()
                             .shadow(color: .black, radius: 10, x: 0, y: 0)
-                            .lineLimit(2)
+                            .lineLimit(6)
                             .minimumScaleFactor(0.5)
                     }
                 }
@@ -253,6 +293,7 @@ struct MeigenEntity: AppEntity {
     var author: String?
     var path: String?
 //    static let typeDisplayRepresentation: TypeDisplayRepresentation
+    var cardType: String?
     
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(
@@ -267,6 +308,7 @@ struct MeigenEntity: AppEntity {
         self.text = record.text
         self.author = record.author
         self.path = record.imageFilename
+        self.cardType = record.cardTypeRawValue
     }
     
 }
@@ -335,6 +377,6 @@ struct FavoriteBook: WidgetConfigurationIntent {
 #Preview(as: .systemSmall) {
     MeigenWidget()
 } timeline: {
-    MeigenEntry(date: .now, text: "Sample1", fileNamePath: nil)
-    MeigenEntry(date: .now, text: "Sample2", fileNamePath: nil)
+    MeigenEntry(date: .now, text: "Sample1",cardType: .text, fileNamePath: nil)
+    MeigenEntry(date: .now, text: "Sample2", cardType: .text, fileNamePath: nil)
 }
